@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ultimate Snake</title>
+
+<style>
+body {
+    margin: 0;
+    background: linear-gradient(135deg,#020024,#090979,#00d4ff);
+    font-family: Arial, sans-serif;
+    color: white;
+    text-align: center;
+}
+
+h1 {
+    margin: 10px;
+    text-shadow: 0 0 15px #00ffee;
+}
+
+canvas {
+    background: #000;
+    border-radius: 15px;
+    box-shadow: 0 0 25px #00ffee;
+}
+
+.panel {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    font-size: 16px;
+}
+
+button {
+    padding: 10px 22px;
+    font-size: 15px;
+    border-radius: 20px;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(45deg,#00ffcc,#00bfff);
+    color: black;
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+}
+
+.menu {
+    background: #111;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 0 25px #00ffee;
+    width: 280px;
+}
+
+.menu p {
+    font-size: 14px;
+    opacity: 0.8;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐍 Ultimate Snake</h1>
+
+<div class="panel">
+    <div>Score: <span id="score">0</span></div>
+    <div>Level: <span id="level">1</span></div>
+    <div>High Score: <span id="high">0</span></div>
+</div>
+
+<canvas id="game" width="420" height="420"></canvas><br><br>
+<button onclick="togglePause()">Pause / Resume (P)</button>
+
+<!-- Start Screen -->
+<div class="overlay" id="startScreen">
+    <div class="menu">
+        <h2>Ultimate Snake</h2>
+        <p>
+            ➤ Use Arrow Keys<br>
+            ➤ Avoid walls & yourself<br>
+            ➤ Game gets harder every level
+        </p>
+        <button onclick="startGame()">Start Game</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const box = 20;
+const grid = canvas.width / box;
+
+let snake, food, direction, score, speed, game, level, walls;
+let running = false;
+let paused = false;
+
+let highScore = localStorage.getItem("snakeHigh") || 0;
+document.getElementById("high").innerText = highScore;
+
+document.addEventListener("keydown", (e)=>{
+    if(e.key==="p" || e.key==="P") togglePause();
+    changeDirection(e);
+});
+
+function startGame(){
+    document.getElementById("startScreen").style.display = "none";
+    initGame();
+}
+
+function initGame(){
+    snake = [{x:10*box,y:10*box}];
+    direction = "RIGHT";
+    score = 0;
+    level = 1;
+    speed = 130;
+    walls = [];
+    food = randomFood();
+    running = true;
+    paused = false;
+
+    updateUI();
+    clearInterval(game);
+    game = setInterval(draw, speed);
+}
+
+function updateUI(){
+    document.getElementById("score").innerText = score;
+    document.getElementById("level").innerText = level;
+}
+
+function randomFood(){
+    let pos;
+    do{
+        pos = {
+            x: Math.floor(Math.random()*grid)*box,
+            y: Math.floor(Math.random()*grid)*box
+        };
+    } while (
+        snake.some(s=>s.x===pos.x && s.y===pos.y) ||
+        walls.some(w=>w.x===pos.x && w.y===pos.y)
+    );
+    return pos;
+}
+
+function generateWalls(){
+    walls = [];
+    let count = Math.min(level, 18);
+    for(let i=0;i<count;i++){
+        walls.push({
+            x: Math.floor(Math.random()*grid)*box,
+            y: Math.floor(Math.random()*grid)*box
+        });
+    }
+}
+
+function changeDirection(e){
+    if(!running || paused) return;
+    if(e.key==="ArrowLeft" && direction!=="RIGHT") direction="LEFT";
+    if(e.key==="ArrowUp" && direction!=="DOWN") direction="UP";
+    if(e.key==="ArrowRight" && direction!=="LEFT") direction="RIGHT";
+    if(e.key==="ArrowDown" && direction!=="UP") direction="DOWN";
+}
+
+function togglePause(){
+    if(!running) return;
+    paused = !paused;
+}
+
+function draw(){
+    if(!running || paused) return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Grid
+    ctx.strokeStyle="rgba(0,255,255,0.05)";
+    for(let i=0;i<grid;i++){
+        ctx.beginPath();
+        ctx.moveTo(i*box,0);
+        ctx.lineTo(i*box,canvas.height);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0,i*box);
+        ctx.lineTo(canvas.width,i*box);
+        ctx.stroke();
+    }
+
+    // Walls
+    ctx.fillStyle="#555";
+    walls.forEach(w=>ctx.fillRect(w.x,w.y,box,box));
+
+    // Snake
+    snake.forEach((p,i)=>{
+        ctx.beginPath();
+        ctx.arc(p.x+box/2,p.y+box/2,box/2-2,0,Math.PI*2);
+        ctx.fillStyle = i===0 ? "#00ffee" : "#00cc88";
+        ctx.shadowColor="#00ffee";
+        ctx.shadowBlur=8;
+        ctx.fill();
+        ctx.shadowBlur=0;
+    });
+
+    // Food
+    ctx.beginPath();
+    ctx.arc(food.x+box/2,food.y+box/2,box/2-2,0,Math.PI*2);
+    ctx.fillStyle="red";
+    ctx.fill();
+
+    let headX = snake[0].x;
+    let headY = snake[0].y;
+
+    if(direction==="LEFT") headX-=box;
+    if(direction==="UP") headY-=box;
+    if(direction==="RIGHT") headX+=box;
+    if(direction==="DOWN") headY+=box;
+
+    if(headX===food.x && headY===food.y){
+        score++;
+        if(score>highScore){
+            highScore = score;
+            localStorage.setItem("snakeHigh",highScore);
+            document.getElementById("high").innerText = highScore;
+        }
+
+        if(score%5===0){
+            level++;
+            if(speed>45){
+                speed-=3;
+                clearInterval(game);
+                game=setInterval(draw,speed);
+            }
+            if(level>=5) generateWalls();
+        }
+        updateUI();
+        food = randomFood();
+    } else {
+        snake.pop();
+    }
+
+    const newHead={x:headX,y:headY};
+
+    if(
+        headX<0 || headY<0 ||
+        headX>=canvas.width || headY>=canvas.height ||
+        snake.some(s=>s.x===newHead.x && s.y===newHead.y) ||
+        walls.some(w=>w.x===newHead.x && w.y===newHead.y)
+    ){
+        gameOver();
+        return;
+    }
+
+    snake.unshift(newHead);
+}
+
+function gameOver(){
+    running=false;
+    clearInterval(game);
+    alert("Game Over!\nScore: "+score+"\nLevel: "+level);
+    document.getElementById("startScreen").style.display = "flex";
+}
+</script>
+
+</body>
+</html>
